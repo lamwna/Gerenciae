@@ -1,4 +1,3 @@
-import rfdc from 'rfdc';
 import { AbstractShapeNode } from '../types/AbstractShapeNode';
 import { NormalParameter, Param, ParamMetaData, ParamValue } from '../types/Parameter';
 import { createIdentifiedPoint, IdentifiedPoint, Point } from '../types/Point';
@@ -13,7 +12,7 @@ export interface PolygonParams extends CircleParams {
 
 const paramMetaData: ParamMetaData<PolygonParams> = {
     count: { unit: 'unit.points', validation: { min: 1 } },
-    center: { type: 'pos', unit: '' },
+    center: { type: 'pos', unit: '', manipulatable: true },
     radius: { unit: 'unit.meter', validation: { min: 0.0001 } },
     start: { type: 'range', unit: 'unit.degree', min: 0, max: 360, step: 1 },
     ellipse: { type: 'range', unit: 'unit.per', min: 0, max: 100, step: 1 },
@@ -25,7 +24,7 @@ const paramMetaData: ParamMetaData<PolygonParams> = {
 
 const defaultParams: ParamValue<PolygonParams> = {
     count: 20,
-    center: { x: 0, y: 0 },
+    center: { value: { x: 0, y: 0 } },
     radius: 5,
     start: 0,
     ellipse: 100,
@@ -60,21 +59,22 @@ export class PolygonShape extends AbstractShapeNode<PolygonParams, keyof Polygon
             }
         };
 
-        const corners: Point[] = [];
-        for (let i = 0; i < params.corner; i++) {
-            const theta = toRadians(360 / params.corner * i + params.start);
-            const p: Point = rotateMatrix2D([
-                params.center.x + Math.sin(theta) * params.radius,
-                params.center.y + -Math.cos(theta) * params.radius
-            ], params.rotate);
-            corners.push(rotateMatrix2D([p[0], p[1] * (params.ellipse / 100)], -params.rotate));
+        for (const center of params.center.manipulate ? params.center.value : [params.center.value]) {
+            const corners: Point[] = [];
+            for (let i = 0; i < params.corner; i++) {
+                const theta = toRadians(360 / params.corner * i + params.start);
+                const p: Point = rotateMatrix2D([
+                    center.x + Math.sin(theta) * params.radius,
+                    center.y + -Math.cos(theta) * params.radius
+                ], params.rotate);
+                corners.push(rotateMatrix2D([p[0], p[1] * (params.ellipse / 100)], -params.rotate));
+            }
+            for (const [i, corner] of corners.entries()) drawLine(corner, corners[mod(i + params.jump, corners.length)]);
         }
-        for (const [i, corner] of corners.entries()) drawLine(corner, corners[mod(i + params.jump, corners.length)]);
-
         return points;
     }
 
     public clone(): PolygonShape {
-        return new PolygonShape(`${this.name}-copy`, rfdc()(this.params));
+        return new PolygonShape(`${this.name}-copy`, this.getParams());
     }
 }
